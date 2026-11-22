@@ -16,11 +16,16 @@ contest-agent/
 │   │   ├── contest-scout/        # 1. 공모전 탐색·추천
 │   │   ├── rubric-parser/        # 2. 요강 분석 → rubric.json
 │   │   ├── idea-generator/       # 3. 심사기준 역산형 아이디어 발상
-│   │   └── proposal-writer/      # 4. 기획서·대본 등 초안 작성
+│   │   ├── proposal-writer/      # 4. 기획서·대본 등 초안 작성
+│   │   └── submission-manager/   # 6. 서류 PDF·서명, 접수(크롬 확장), 결과 확인
 │   └── agents/
 │       ├── researcher.md         # 배경자료·수상작 조사 (출처 포함)
 │       ├── judge.md              # 심사위원 1: Claude (읽기 전용, 배점대로 채점)
 │       └── judge-codex.md        # 심사위원 2: OpenAI Codex (교차 채점, 선택)
+├── tools/                        # 공용 스크립트 (Python + pymupdf, Pillow)
+│   ├── hwp_pages_to_pdf.py       # hwp 렌더링 SVG → Edge 헤드리스로 PDF (프린터·키 입력 없음)
+│   ├── sign_pdf.py               # PDF의 '(서명)' 자리를 찾아 서명 이미지 얹기
+│   └── text_check.py             # 폼에 넣은 글이 원문과 같은지 글자 단위 대조
 └── contests/                     # 공모전별 작업 폴더가 여기 생김 (git에는 안 올라감)
 ```
 
@@ -37,14 +42,17 @@ contests/2026-관광데이터/
 ├── 04_심사결과.md        # judge 채점 + 교차 채점 요약
 ├── 04_심사결과_codex.md  # judge-codex 채점
 ├── 05_제출체크리스트.md
-└── 06_영상/              # 영상 제출물이 있을 때만
+├── 06_영상/              # 영상 제출물이 있을 때만
+└── 08_제출/              # 서류 PDF 작업, 폼 문구, 최종 제출본, 접수 캡처
 ```
 
 ## 연결되는 스킬과 MCP 한눈에 보기
 
 | 종류 | 이름 | 하는 일 | 설치 |
 |---|---|---|---|
-| 직접 만든 스킬 | contest-scout, rubric-parser, idea-generator, proposal-writer | 공모전 6단계 | 폴더에 포함 |
+| 직접 만든 스킬 | contest-scout, rubric-parser, idea-generator, proposal-writer, submission-manager | 공모전 6단계 | 폴더에 포함 |
+| 공용 스크립트 | tools/ (HWP→PDF, 서명, 폼 입력 대조) | 제출 서류 만들기 | Python + `pip install pymupdf pillow`, Edge 또는 Chrome |
+| 브라우저 확장 | **Claude in Chrome** | 로그인된 내 크롬으로 구글폼·드라이브·메일·접수 사이트 작업 | 선택 (크롬 확장 설치 후 연결) |
 | 서브에이전트 | researcher, judge | 조사, 모의 심사 | 폴더에 포함 |
 | 서브에이전트 | judge-codex | 다른 회사 모델(Codex)로 교차 채점 | 선택 (Codex CLI 필요, 아래 참고) |
 | 외부 스킬 | Remotion (remotion-dev/skills) | 코드 기반 영상 제작 | 선택 (`npx skills add remotion-dev/skills`) |
@@ -75,9 +83,14 @@ contests/2026-관광데이터/
    - 한글 프로그램이 없어도 `.hwp`와 `.hwpx`를 둘 다 읽고, 심사기준·배점 표를 따로 추출합니다.
    - 지정 양식은 HWPX 복사본에 채우고(원본은 보존) 렌더링으로 페이지를 확인합니다. 양식이 구형 `.hwp`면 공모전 페이지에서 HWPX 양식을 먼저 찾고, 없으면 같은 목차로 새 HWPX를 만듭니다.
    - 처음 실행 때 패키지를 내려받느라 연결이 늦을 수 있습니다. `/mcp`에서 hwp가 실패로 보이면 재연결해 보세요.
-5. **(선택) Notion** – Claude Code에서 `/mcp` 입력 → notion 선택 → 브라우저에서 로그인
+5. **제출 서류 도구 (tools/)** – Python 3과 `pip install pymupdf pillow`가 필요합니다. PDF 인쇄에는 Windows 기본 Edge(또는 Chrome)를 씁니다.
+   - 채운 HWPX → hwp-mcp로 페이지 렌더링 → `tools/hwp_pages_to_pdf.py`로 PDF → `tools/sign_pdf.py`로 서명. 한글 프로그램과 프린터 설정은 필요 없습니다.
+   - 서명 이미지는 `contests/_서명/`, 인적사항은 `contests/사람정보/`에 두세요 (git에 올라가지 않음).
+6. **(선택) Claude in Chrome 확장** – 로그인이 필요한 접수(구글폼, 드라이브, 메일)를 내 크롬 계정 그대로 진행합니다.
+   - 크롬 웹스토어에서 Claude 확장을 설치하고 Claude Code와 연결합니다. 에이전트는 제출 버튼 직전에 멈추고, "제출"이라고 해야 접수합니다.
+7. **(선택) Notion** – Claude Code에서 `/mcp` 입력 → notion 선택 → 브라우저에서 로그인
    (안 쓰면 `.mcp.json`에서 notion 부분을 지워도 됩니다)
-6. 확인: `/mcp`로 연결된 MCP, `/plugin`으로 설치된 플러그인 목록을 볼 수 있습니다.
+8. 확인: `/mcp`로 연결된 MCP, `/plugin`으로 설치된 플러그인 목록을 볼 수 있습니다.
 
 ## 사용 예시
 
